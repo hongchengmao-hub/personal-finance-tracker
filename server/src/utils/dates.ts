@@ -3,6 +3,9 @@
 // Dates are stored as Postgres DATE. Prisma gives them to us as JavaScript Date
 // objects at midnight UTC, so all date math here uses the UTC methods. Using the
 // local-time methods would shift dates by a day on machines in other time zones.
+import type { Frequency } from '../generated/prisma/enums.js';
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 // "2026-11-10" -> Date at 2026-11-10T00:00:00Z
 export function parseDateOnly(value: string): Date {
@@ -36,4 +39,26 @@ export function getMonthRange(month: string): { start: Date; end: Date } {
     start: new Date(Date.UTC(year, monthNumber - 1, 1)),
     end: new Date(Date.UTC(year, monthNumber, 1)),
   };
+}
+
+// The date a recurring rule is due after `current`.
+//
+// `anchorDay` is the day of the month the rule started on. Monthly and yearly rules
+// aim for that day every time and fall back to the month's last day when it doesn't
+// exist. So a rule started on Jan 31 goes Jan 31 -> Feb 28 -> Mar 31 -> Apr 30.
+// Adding "one month" to the previous date instead would drift to the 28th for good.
+export function getNextOccurrence(current: Date, frequency: Frequency, anchorDay: number): Date {
+  if (frequency === 'WEEKLY') {
+    // UTC has no daylight saving changes, so a week is always exactly 7 * 24 hours.
+    return new Date(current.getTime() + 7 * ONE_DAY_MS);
+  }
+
+  const monthsToAdd = frequency === 'MONTHLY' ? 1 : 12;
+  const year = current.getUTCFullYear();
+  // May go past 11 (December); Date.UTC rolls that over into the next year.
+  const month = current.getUTCMonth() + monthsToAdd;
+
+  // Day 0 of the following month is the last day of this month.
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(anchorDay, daysInMonth)));
 }
