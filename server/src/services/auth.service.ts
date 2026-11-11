@@ -1,9 +1,11 @@
 // Business logic for accounts: creating them, checking passwords, loading the current user.
 // Knows nothing about HTTP (no req/res), so the AI tools in M15 could reuse it.
 import bcrypt from 'bcryptjs';
-import { Prisma, type User } from '../generated/prisma/client.js';
+import type { Prisma, User } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
+import { DEFAULT_CATEGORIES } from '../constants/defaultCategories.js';
 import { conflict, unauthorized } from '../utils/AppError.js';
+import { isPrismaError } from '../utils/prismaErrors.js';
 import type { LoginInput, RegisterInput } from '../schemas/auth.schemas.js';
 
 // Cost factor: bcrypt runs 2^10 rounds, so each hash takes ~0.1s. That's unnoticeable
@@ -33,13 +35,21 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
 
   try {
     return await prisma.user.create({
-      data: { email: input.email, name: input.name, passwordHash },
+      data: {
+        email: input.email,
+        name: input.name,
+        passwordHash,
+        // Each new user gets their own copy of the starter categories, which they can
+        // rename or delete. A nested write runs in one database transaction, so we never
+        // end up with a user who has no categories.
+        categories: { createMany: { data: DEFAULT_CATEGORIES } },
+      },
       select: publicUserFields,
     });
   } catch (error) {
     // The unique index on email is the real guard. Checking "does this email exist?"
     // first would still let two signups at the same moment both pass the check.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (isPrismaError(error, 'P2002')) {
       throw conflict('An account with this email already exists');
     }
     throw error;

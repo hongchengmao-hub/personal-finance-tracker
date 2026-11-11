@@ -1,4 +1,4 @@
-// Starter categories every new user gets (copied per user on register in M5,
+// Starter categories every new user gets (copied per user on register,
 // and used by the seed script for the demo user).
 // Users can add, rename, or delete their own copies later.
 import type { TransactionType } from '../generated/prisma/enums.js';
