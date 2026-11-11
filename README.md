@@ -4,7 +4,7 @@ Full-stack app for tracking expenses and income, budgets, recurring bills, spend
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: Milestone 4 (authentication) complete.
+> Status: backend API complete (milestones 1–10). Next: the React frontend.
 
 ## Prerequisites
 
@@ -36,18 +36,37 @@ npm run dev
 Check it: open <http://localhost:4000/health>, which should return `{"status":"ok","database":"up", ...}`.
 If Postgres is not running it returns HTTP 503 with `"database":"down"`.
 
-## Authentication
+Interactive API docs (Swagger UI) are at <http://localhost:4000/api/docs>. Register or log in there
+first; the browser then sends the login cookie with every "Try it out" request.
 
-Accounts use email and password. Passwords are hashed with bcrypt. On register or login, the API
-sets a JWT in an `httpOnly` cookie named `token` (valid for 1 day), and the browser sends it with
-every request.
+## API
 
-| Endpoint                  | What it does                                    |
-| ------------------------- | ----------------------------------------------- |
-| `POST /api/auth/register` | Create an account and log in (201)              |
-| `POST /api/auth/login`    | Log in (200); wrong email or password gives 401 |
-| `POST /api/auth/logout`   | Clear the cookie (204)                          |
-| `GET /api/auth/me`        | The logged-in user, or 401                      |
+Amounts are integer cents (`1250` = $12.50). Dates are `YYYY-MM-DD`, months are `YYYY-MM`.
+Every endpoint except health, register, login and logout needs the login cookie, and only ever
+reads or changes the logged-in user's own data. Another user's record returns 404.
+
+| Area         | Endpoints                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Health       | `GET /health`                                                                                                 |
+| Auth         | `POST /api/auth/register`, `/login`, `/logout`; `GET /api/auth/me`                                            |
+| Categories   | `GET`, `POST /api/categories`; `PATCH`, `DELETE /api/categories/:id`                                          |
+| Transactions | `GET /api/transactions?page=&limit=&from=&to=&categoryId=&type=&sort=`; `POST`; `GET`, `PATCH`, `DELETE /:id` |
+| Budgets      | `GET /api/budgets`; `GET /api/budgets/status?month=`; `PUT`, `DELETE /api/budgets/:categoryId`                |
+| Recurring    | `GET`, `POST /api/recurring`; `POST /api/recurring/generate`; `PATCH`, `DELETE /api/recurring/:id`            |
+| Insights     | `GET /api/insights/summary?month=`, `/by-category?month=&type=`, `/trend?months=&endMonth=`                   |
+| Docs         | `GET /api/docs` (Swagger UI), `GET /api/docs/openapi.json`                                                    |
+
+Errors always have the same shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details"?: [...] } }`.
+
+**Authentication.** Passwords are hashed with bcrypt. Register and login set a JWT in an
+`httpOnly` cookie named `token` (valid for 1 day), which the browser sends with every request.
+
+**Recurring transactions.** The frontend calls `POST /api/recurring/generate` when the app loads.
+It creates a transaction for every due occurrence and is safe to call any number of times.
+
+**Hardening.** Security headers (Helmet), CORS limited to `CLIENT_ORIGIN`, rate limits (600
+requests per 15 minutes per IP, and 10 failed logins or sign-ups per 15 minutes), and one JSON log
+line per request (pino) with a request id that is also returned in the `X-Request-Id` header.
 
 ## Tests
 
@@ -83,11 +102,15 @@ finance-tracker/
 │       ├── server.ts  # starts the HTTP server
 │       ├── config/    # validated environment variables
 │       ├── constants/ # default categories
-│       ├── lib/       # shared Prisma client
+│       ├── lib/       # shared Prisma client and logger
 │       ├── generated/ # Prisma client code (generated, not committed)
-│       ├── middleware/ # validation, 404 and error handlers
-│       ├── utils/     # AppError
-│       └── routes/
+│       ├── routes/    # URL -> middleware -> controller
+│       ├── controllers/ # HTTP in and out (req, res, cookies)
+│       ├── services/  # business logic and database queries
+│       ├── schemas/   # Zod schemas for request input
+│       ├── middleware/ # auth, validation, rate limits, logging, errors
+│       ├── docs/      # OpenAPI document
+│       └── utils/     # AppError, dates, pagination, JWT, cookies
 ├── client/            # React app (added in M11)
 ├── docker/            # Postgres init script
 └── docker-compose.yml
