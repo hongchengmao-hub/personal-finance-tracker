@@ -6,6 +6,7 @@ import {
   getMonthRange,
   getNextOccurrence,
   parseDateOnly,
+  shiftMonth,
 } from '../../src/utils/dates.js';
 
 describe('parseDateOnly / formatDateOnly', () => {
@@ -73,5 +74,13 @@ describe('getNextOccurrence', () => {
       '2031-02-28',
       '2032-02-29',
     ]);
+  });
+});
+
+describe('shiftMonth', () => {
+  it('moves forward and back across year boundaries', () => {
+    expect(shiftMonth('2026-11', -11)).toBe('2025-12');
+    expect(shiftMonth('2026-11', 2)).toBe('2027-01');
+    expect(shiftMonth('2026-03', 0)).toBe('2026-03');
   });
 });

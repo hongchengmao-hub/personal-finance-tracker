@@ -8,6 +8,7 @@ import { categoryRouter } from './routes/category.routes.js';
 import { transactionRouter } from './routes/transaction.routes.js';
 import { budgetRouter } from './routes/budget.routes.js';
 import { recurringRouter } from './routes/recurring.routes.js';
+import { insightRouter } from './routes/insight.routes.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -25,6 +26,7 @@ export function createApp() {
   app.use('/api/transactions', transactionRouter);
   app.use('/api/budgets', budgetRouter);
   app.use('/api/recurring', recurringRouter);
+  app.use('/api/insights', insightRouter);
 
   // Order matters: these two must come after every route.
   // 1. No route matched -> 404.

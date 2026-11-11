@@ -41,6 +41,13 @@ export function getMonthRange(month: string): { start: Date; end: Date } {
   };
 }
 
+// Moves a "YYYY-MM" month by a number of months: shiftMonth('2026-11', -11) -> '2025-12'.
+export function shiftMonth(month: string, monthsToAdd: number): string {
+  const { start } = getMonthRange(month);
+  const shifted = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + monthsToAdd, 1));
+  return shifted.toISOString().slice(0, 7);
+}
+
 // The date a recurring rule is due after `current`.
 //
 // `anchorDay` is the day of the month the rule started on. Monthly and yearly rules
