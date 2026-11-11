@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import { healthRouter } from './routes/health.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { categoryRouter } from './routes/category.routes.js';
+import { transactionRouter } from './routes/transaction.routes.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -19,6 +20,7 @@ export function createApp() {
   app.use('/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/categories', categoryRouter);
+  app.use('/api/transactions', transactionRouter);
 
   // Order matters: these two must come after every route.
   // 1. No route matched -> 404.

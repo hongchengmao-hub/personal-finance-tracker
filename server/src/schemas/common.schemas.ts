@@ -15,6 +15,13 @@ export const transactionTypeSchema = z.enum(TransactionType);
 // A calendar date with no time, e.g. "2026-11-10".
 export const dateOnlySchema = z.iso.date('Use the format YYYY-MM-DD');
 
+// ?page=2&limit=20 on list endpoints. The max limit stops one request from
+// asking for the whole table.
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 // Money in integer cents, e.g. 1250 = $12.50. The cap ($10M) keeps values well
 // inside Postgres's INTEGER range.
 export const amountCentsSchema = z

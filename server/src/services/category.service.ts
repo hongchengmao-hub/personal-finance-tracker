@@ -2,7 +2,7 @@
 // ever see or change their own categories.
 import type { Category, TransactionType } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
-import { conflict, notFound } from '../utils/AppError.js';
+import { badRequest, conflict, notFound } from '../utils/AppError.js';
 import { isPrismaError } from '../utils/prismaErrors.js';
 import type { CreateCategoryInput, UpdateCategoryInput } from '../schemas/category.schemas.js';
 
@@ -79,6 +79,18 @@ export async function findOwnedCategory(userId: number, categoryId: number): Pro
   const category = await prisma.category.findFirst({ where: { id: categoryId, userId } });
   if (!category) {
     throw notFound('Category not found');
+  }
+  return category;
+}
+
+// Same ownership check, for a categoryId sent in a request body (e.g. creating a
+// transaction). The URL itself was fine, so this is a 400 on that one field, not a 404.
+export async function findCategoryForBody(userId: number, categoryId: number): Promise<Category> {
+  const category = await prisma.category.findFirst({ where: { id: categoryId, userId } });
+  if (!category) {
+    throw badRequest('Invalid request', [
+      { location: 'body', path: 'categoryId', message: 'Category not found' },
+    ]);
   }
   return category;
 }
