@@ -2,6 +2,9 @@
 // Keeping this separate from server.ts lets tests import the app directly.
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './config/env.js';
 import { healthRouter } from './routes/health.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { categoryRouter } from './routes/category.routes.js';
@@ -9,11 +12,49 @@ import { transactionRouter } from './routes/transaction.routes.js';
 import { budgetRouter } from './routes/budget.routes.js';
 import { recurringRouter } from './routes/recurring.routes.js';
 import { insightRouter } from './routes/insight.routes.js';
+import { docsRouter } from './routes/docs.routes.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import { createApiRateLimiter, createAuthRateLimiter } from './middleware/rateLimit.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
-export function createApp() {
+export type AppOptions = {
+  // Off in tests by default: the test suites log in far more than 10 times from one IP.
+  // The rate limit tests turn it back on.
+  rateLimiting?: boolean;
+};
+
+export function createApp({ rateLimiting = env.NODE_ENV !== 'test' }: AppOptions = {}) {
   const app = express();
+
+  // First, so every request gets an id and a log line, even ones rejected below.
+  app.use(requestLogger);
+
+  // Security headers. For example, they tell the browser not to show our pages inside
+  // a frame on another site (clickjacking), not to guess content types, and to only
+  // run scripts from our own origin (Content-Security-Policy).
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // "Upgrade every request to HTTPS" is right in production, but local dev runs
+          // on plain http, where it can stop the Swagger UI page from loading.
+          upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
+        },
+      },
+    }),
+  );
+
+  // CORS: by default a browser won't let JavaScript on another site read our API's
+  // responses. This allows our frontend only; `credentials` lets it send the login cookie.
+  app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+
+  // Before body parsing, so blocked requests are turned away as cheaply as possible.
+  // The limiters are created per app, so each app instance keeps its own counts.
+  if (rateLimiting) {
+    app.use('/api', createApiRateLimiter());
+    app.use(['/api/auth/login', '/api/auth/register'], createAuthRateLimiter());
+  }
 
   // Parse JSON request bodies (limit protects against huge payloads).
   app.use(express.json({ limit: '100kb' }));
@@ -27,6 +68,7 @@ export function createApp() {
   app.use('/api/budgets', budgetRouter);
   app.use('/api/recurring', recurringRouter);
   app.use('/api/insights', insightRouter);
+  app.use('/api/docs', docsRouter);
 
   // Order matters: these two must come after every route.
   // 1. No route matched -> 404.

@@ -11,6 +11,9 @@ const envSchema = z.object({
   // Signs login tokens. Anyone who knows it can forge a token for any user,
   // so it must be long, random, and never committed.
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  // The frontend's address. CORS lets only this origin call the API from a browser.
+  CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
 const parsed = envSchema.safeParse(process.env);

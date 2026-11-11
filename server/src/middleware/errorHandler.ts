@@ -6,7 +6,7 @@
 //   { "error": { "code": "NOT_FOUND", "message": "Category not found", "details"?: ... } }
 import type { ErrorRequestHandler } from 'express';
 import { Prisma } from '../generated/prisma/client.js';
-import { env } from '../config/env.js';
+import { logger } from '../lib/logger.js';
 import { AppError } from '../utils/AppError.js';
 
 type ErrorResponseBody = {
@@ -14,7 +14,7 @@ type ErrorResponseBody = {
 };
 
 // Express recognizes an error handler by its 4 parameters (err, req, res, next).
-export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   // If the response already started streaming, Express must close the connection itself.
   if (res.headersSent) {
     next(err);
@@ -23,10 +23,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
 
   const appError = toAppError(err);
 
-  // 500s are bugs or outages: log the real error for us, but never send its details
-  // (stack traces, SQL) to the client. Tests trigger 500s on purpose, so stay quiet there.
-  if (appError.statusCode >= 500 && env.NODE_ENV !== 'test') {
-    console.error(err);
+  // 500s are bugs or outages: log the real error (with its stack) for us, tagged with
+  // the request id, but never send its details (stack traces, SQL) to the client.
+  if (appError.statusCode >= 500) {
+    logger.error({ err, reqId: req.id }, 'Unhandled error');
   }
 
   const body: ErrorResponseBody = {
