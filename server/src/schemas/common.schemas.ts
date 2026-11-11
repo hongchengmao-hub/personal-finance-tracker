@@ -15,6 +15,9 @@ export const transactionTypeSchema = z.enum(TransactionType);
 // A calendar date with no time, e.g. "2026-11-10".
 export const dateOnlySchema = z.iso.date('Use the format YYYY-MM-DD');
 
+// A calendar month, e.g. "2026-11".
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use the format YYYY-MM');
+
 // ?page=2&limit=20 on list endpoints. The max limit stops one request from
 // asking for the whole table.
 export const paginationQuerySchema = z.object({

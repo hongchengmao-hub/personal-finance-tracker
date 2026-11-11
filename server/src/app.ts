@@ -6,6 +6,7 @@ import { healthRouter } from './routes/health.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { categoryRouter } from './routes/category.routes.js';
 import { transactionRouter } from './routes/transaction.routes.js';
+import { budgetRouter } from './routes/budget.routes.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -21,6 +22,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/categories', categoryRouter);
   app.use('/api/transactions', transactionRouter);
+  app.use('/api/budgets', budgetRouter);
 
   // Order matters: these two must come after every route.
   // 1. No route matched -> 404.
