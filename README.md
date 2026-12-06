@@ -4,7 +4,7 @@ Full-stack app for tracking expenses and income, budgets, recurring bills, spend
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10). Next: the React frontend.
+> Status: backend API complete (milestones 1–10); React app set up with login, register and the app shell (M11).
 
 ## Prerequisites
 
@@ -31,7 +31,15 @@ npm run db:seed             # demo user + default categories
 
 # 5. Run the API in watch mode
 npm run dev
+
+# 6. In a second terminal, run the React app
+cd client
+npm install
+npm run dev                 # http://localhost:5173
 ```
+
+The Vite dev server forwards `/api` and `/health` to the API on port 4000, so the browser sees one
+origin and the login cookie just works.
 
 Check it: open <http://localhost:4000/health>, which should return `{"status":"ok","database":"up", ...}`.
 If Postgres is not running it returns HTTP 503 with `"database":"down"`.
@@ -88,6 +96,17 @@ its tables between runs, so your development data is never touched.
 | `npm run db:migrate`          | Create and apply Prisma migrations            |
 | `npm run db:studio`           | Open Prisma Studio to browse the database     |
 
+## Frontend scripts (`client/`)
+
+| Script              | What it does                                        |
+| ------------------- | --------------------------------------------------- |
+| `npm run dev`       | Start the Vite dev server on port 5173              |
+| `npm run build`     | Type check, then build to `dist/`                   |
+| `npm run typecheck` | TypeScript type check                               |
+| `npm run lint`      | ESLint                                              |
+| `npm test`          | Component and unit tests (Vitest + Testing Library) |
+| `npm run format`    | Prettier (`format:check` to only check)             |
+
 ## Project structure
 
 ```
@@ -111,7 +130,15 @@ finance-tracker/
 │       ├── middleware/ # auth, validation, rate limits, logging, errors
 │       ├── docs/      # OpenAPI document
 │       └── utils/     # AppError, dates, pagination, JWT, cookies
-├── client/            # React app (added in M11)
+├── client/            # React app (Vite + Tailwind)
+│   └── src/
+│       ├── api/       # fetch wrapper and typed API calls
+│       ├── features/  # auth pages, hooks, route guards, recurring
+│       ├── components/ # buttons, fields, layout
+│       ├── pages/     # dashboard and placeholder pages
+│       ├── lib/       # query client, form error helper
+│       ├── routes.tsx # every route in one place
+│       └── index.css  # Tailwind + design tokens (colors, font)
 ├── docker/            # Postgres init script
 └── docker-compose.yml
 ```
