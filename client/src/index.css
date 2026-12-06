@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/*
+  Design tokens: every color and the font live here, and Tailwind turns each one into
+  utility classes (--color-spruce -> bg-spruce, text-spruce, border-spruce...).
+  To restyle the app, change these values; components only use the token names.
+
+  Palette: a ledger book. Spruce green for actions, paper and ruled lines for surfaces,
+  brick red (the ledger's margin rule) for errors and money going out.
+*/
+@theme {
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f6f8f7;
+  --color-surface: #ffffff;
+  --color-ink: #18302a;
+  --color-ink-muted: #4f6560;
+  --color-spruce: #1e5e4b;
+  --color-spruce-dark: #164a3b;
+  --color-mint: #e2eee8;
+  --color-rule: #d3ddd8;
+  --color-brick: #a63d2f;
+  --color-brick-wash: #f8e9e6;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  /* One clear focus ring everywhere, shown for keyboard users only. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-spruce;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
