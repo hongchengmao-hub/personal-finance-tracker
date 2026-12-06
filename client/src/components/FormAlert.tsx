@@ -5,7 +5,7 @@ export function FormAlert({ message }: { message?: string }) {
     return null;
   }
   return (
-    <p role="alert" className="rounded-md bg-brick-wash px-3 py-2.5 text-sm text-brick">
+    <p role="alert" className="rounded-xl bg-brick-wash px-4 py-3 text-sm text-brick">
       {message}
     </p>
   );

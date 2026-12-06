@@ -31,7 +31,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl font-bold tracking-tight">Log in</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Log in</h1>
       <p className="mt-2 text-ink-muted">See your spending, budgets and bills.</p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-5">

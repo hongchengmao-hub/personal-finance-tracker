@@ -1,26 +1,41 @@
 @import 'tailwindcss';
 
 /*
-  Design tokens: every color and the font live here, and Tailwind turns each one into
+  Design tokens: every color and font lives here, and Tailwind turns each one into
   utility classes (--color-spruce -> bg-spruce, text-spruce, border-spruce...).
   To restyle the app, change these values; components only use the token names.
 
-  Palette: a ledger book. Spruce green for actions, paper and ruled lines for surfaces,
-  brick red (the ledger's margin rule) for errors and money going out.
+  Look: white rounded cards on a light grey page. Dark spruce green for actions,
+  a brighter green for charts and good news, red for errors and overspending.
+  Numbers use a monospace font so digits line up.
 */
 @theme {
-  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
 
-  --color-paper: #f6f8f7;
-  --color-surface: #ffffff;
-  --color-ink: #18302a;
-  --color-ink-muted: #4f6560;
+  /* Surfaces */
+  --color-paper: #eceeed; /* page background */
+  --color-surface: #ffffff; /* cards */
+  --color-subtle: #eef0ef; /* hover and active nav item */
+  --color-rule: #e3e6e4; /* borders and dividers */
+
+  /* Text */
+  --color-ink: #121a17;
+  --color-ink-muted: #5f6964;
+
+  /* Brand: buttons and links */
   --color-spruce: #1e5e4b;
   --color-spruce-dark: #164a3b;
-  --color-mint: #e2eee8;
-  --color-rule: #d3ddd8;
-  --color-brick: #a63d2f;
-  --color-brick-wash: #f8e9e6;
+
+  /* Good news (income, under budget) and bad news (errors, over budget) */
+  --color-positive: #2f9e5a;
+  --color-positive-wash: #dff5e6;
+  --color-positive-ink: #1d6b3d;
+  --color-brick: #a3321f;
+  --color-brick-wash: #fde4e1;
+
+  /* The cards' corner radius */
+  --radius-card: 1.25rem;
 }
 
 @layer base {

@@ -38,7 +38,7 @@ export function RegisterPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
       <p className="mt-2 text-ink-muted">
         Start with a set of everyday categories you can change later.
       </p>

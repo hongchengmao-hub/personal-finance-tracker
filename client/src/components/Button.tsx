@@ -8,8 +8,8 @@ type ButtonProps = ComponentProps<'button'> & {
 };
 
 const variantClasses = {
-  primary: 'bg-spruce text-paper hover:bg-spruce-dark',
-  quiet: 'text-ink-muted hover:bg-mint hover:text-ink',
+  primary: 'bg-spruce text-white hover:bg-spruce-dark',
+  quiet: 'text-ink-muted hover:bg-subtle hover:text-ink',
 };
 
 export function Button({
@@ -26,7 +26,7 @@ export function Button({
       {...rest}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
-      className={`inline-flex items-center justify-center rounded-md px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${className}`}
     >
       {isLoading && loadingText ? loadingText : children}
     </button>

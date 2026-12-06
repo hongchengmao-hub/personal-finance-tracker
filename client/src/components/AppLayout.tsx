@@ -2,17 +2,30 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useCurrentUser, useLogout } from '../features/auth/useAuth';
 import { useGenerateDueTransactions } from '../features/recurring/useGenerateDueTransactions';
 import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard' },
-  { to: '/transactions', label: 'Transactions' },
-  { to: '/budgets', label: 'Budgets' },
-  { to: '/recurring', label: 'Recurring' },
-  { to: '/categories', label: 'Categories' },
+const NAV_ITEMS: { to: string; label: string; icon: IconName }[] = [
+  { to: '/', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/transactions', label: 'Transactions', icon: 'transactions' },
+  { to: '/budgets', label: 'Budgets', icon: 'budgets' },
+  { to: '/recurring', label: 'Recurring', icon: 'recurring' },
+  { to: '/categories', label: 'Categories', icon: 'categories' },
 ];
 
+// "Sam Lee" -> "SL", for the round badge next to the user's name.
+function getInitials(name: string): string {
+  let initials = '';
+  for (const word of name.trim().split(/\s+/)) {
+    if (word && initials.length < 2) {
+      initials += word[0].toUpperCase();
+    }
+  }
+  return initials;
+}
+
 // The frame around every logged-in page: navigation plus the current page (<Outlet />).
-// On large screens the navigation is a sidebar; on small screens, a bar across the top.
+// On large screens the navigation is a white card down the left side; on small screens,
+// a card across the top.
 export function AppLayout() {
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
@@ -27,16 +40,24 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-svh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <header className="border-b border-rule bg-surface lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between px-4 py-4 lg:px-6 lg:py-6">
-          <p className="text-lg font-bold tracking-tight">Finance Tracker</p>
+    <div className="min-h-svh p-3 sm:p-4 lg:flex lg:gap-4">
+      <header className="rounded-card bg-surface p-3 lg:sticky lg:top-4 lg:flex lg:h-[calc(100svh-2rem)] lg:w-60 lg:shrink-0 lg:flex-col lg:px-3.5 lg:py-5">
+        <div className="flex items-center justify-between gap-3 px-2 pb-3 lg:pb-6">
+          <p className="flex items-center gap-2.5 text-base font-bold tracking-tight">
+            <span
+              aria-hidden="true"
+              className="flex size-7 items-center justify-center rounded-lg bg-spruce text-sm text-white"
+            >
+              $
+            </span>
+            Finance Tracker
+          </p>
           <Button variant="quiet" onClick={handleLogout} className="lg:hidden">
             Log out
           </Button>
         </div>
 
-        <nav aria-label="Main" className="overflow-x-auto px-2 pb-2 lg:flex-1 lg:px-3 lg:pb-0">
+        <nav aria-label="Main" className="overflow-x-auto lg:flex-1">
           <ul className="flex gap-1 lg:flex-col">
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
@@ -45,13 +66,14 @@ export function AppLayout() {
                   // `end` stops "/" from also counting as active on every other page.
                   end={item.to === '/'}
                   className={({ isActive }) =>
-                    `block rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
+                    `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium whitespace-nowrap transition-colors ${
                       isActive
-                        ? 'bg-mint text-spruce-dark'
-                        : 'text-ink-muted hover:bg-paper hover:text-ink'
+                        ? 'bg-subtle text-ink'
+                        : 'text-ink-muted hover:bg-subtle hover:text-ink'
                     }`
                   }
                 >
+                  <Icon name={item.icon} />
                   {item.label}
                 </NavLink>
               </li>
@@ -59,22 +81,31 @@ export function AppLayout() {
           </ul>
         </nav>
 
-        <div className="hidden border-t border-rule px-6 py-5 lg:block">
-          <p className="truncate text-sm font-semibold">{user?.name}</p>
-          <p className="truncate text-sm text-ink-muted">{user?.email}</p>
-          <Button
-            variant="quiet"
-            onClick={handleLogout}
-            isLoading={logoutMutation.isPending}
-            loadingText="Logging out…"
-            className="mt-3 -ml-4"
+        <div className="hidden items-center gap-3 border-t border-rule px-2 pt-4 lg:flex">
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-positive-wash text-sm font-semibold text-positive-ink"
           >
-            Log out
-          </Button>
+            {getInitials(user?.name ?? '')}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{user?.name}</p>
+            <p className="truncate text-xs text-ink-muted">{user?.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={logoutMutation.isPending}
+            aria-label="Log out"
+            title="Log out"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-subtle hover:text-ink disabled:opacity-60"
+          >
+            <Icon name="logout" />
+          </button>
         </div>
       </header>
 
-      <main className="px-4 py-8 sm:px-8 lg:px-12 lg:py-12">
+      <main className="min-w-0 flex-1 pt-6 pb-4 lg:px-2 lg:pt-3">
         <Outlet />
       </main>
     </div>
