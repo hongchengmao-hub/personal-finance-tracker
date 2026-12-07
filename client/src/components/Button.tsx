@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 type ButtonProps = ComponentProps<'button'> & {
-  variant?: 'primary' | 'quiet';
+  variant?: 'primary' | 'quiet' | 'danger';
   // Shows `loadingText` and blocks clicks while a request is running.
   isLoading?: boolean;
   loadingText?: string;
@@ -10,6 +10,8 @@ type ButtonProps = ComponentProps<'button'> & {
 const variantClasses = {
   primary: 'bg-spruce text-white hover:bg-spruce-dark',
   quiet: 'text-ink-muted hover:bg-subtle hover:text-ink',
+  // For actions that destroy data, like delete.
+  danger: 'bg-brick text-white hover:bg-brick/90',
 };
 
 export function Button({

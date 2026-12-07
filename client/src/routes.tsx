@@ -9,6 +9,7 @@ import { AppLayout } from './components/AppLayout';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { RedirectIfLoggedIn, RequireAuth } from './features/auth/RouteGuards';
+import { TransactionsPage } from './features/transactions/TransactionsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -28,15 +29,7 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { path: '/', element: <DashboardPage /> },
-          {
-            path: '/transactions',
-            element: (
-              <PlaceholderPage
-                title="Transactions"
-                description="Every expense and income entry, with filters and search."
-              />
-            ),
-          },
+          { path: '/transactions', element: <TransactionsPage /> },
           {
             path: '/budgets',
             element: (

@@ -33,7 +33,7 @@ export function TextField({
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? messageId : undefined}
-        className={`block w-full rounded-xl border bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted/70 focus:border-spruce focus:outline-none focus-visible:outline-2 ${error ? 'border-brick' : 'border-rule'}`}
+        className={`block h-11 w-full rounded-xl border bg-surface px-3.5 text-base text-ink placeholder:text-ink-muted/70 focus:border-spruce focus:outline-none focus-visible:outline-2 ${error ? 'border-brick' : 'border-rule'}`}
       />
       {message && (
         <p id={messageId} className={`mt-1.5 text-sm ${error ? 'text-brick' : 'text-ink-muted'}`}>

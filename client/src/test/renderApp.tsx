@@ -6,19 +6,25 @@ import { vi } from 'vitest';
 import { routes } from '../routes';
 
 type FakeResponse = { status: number; body?: unknown };
-// Keyed by "METHOD /path", e.g. "POST /api/auth/login". A function gets the request body.
-type Handlers = Record<string, FakeResponse | ((body: unknown) => FakeResponse)>;
+// Keyed by "METHOD /path", e.g. "POST /api/auth/login". The key may include the query
+// string to match one exact URL; without it, any query matches. A function handler
+// gets the request body and the URL's query params.
+type Handlers = Record<
+  string,
+  FakeResponse | ((body: unknown, query: URLSearchParams) => FakeResponse)
+>;
 
 // Replaces fetch with a fake API. Requests without a handler fail the test loudly.
 export function mockApi(handlers: Handlers) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    const key = `${init?.method ?? 'GET'} ${url}`;
-    const handler = handlers[key];
+    const method = init?.method ?? 'GET';
+    const parsedUrl = new URL(url, 'http://localhost');
+    const handler = handlers[`${method} ${url}`] ?? handlers[`${method} ${parsedUrl.pathname}`];
     if (!handler) {
-      throw new Error(`No fake API handler for ${key}`);
+      throw new Error(`No fake API handler for ${method} ${url}`);
     }
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
-    const result = typeof handler === 'function' ? handler(body) : handler;
+    const result = typeof handler === 'function' ? handler(body, parsedUrl.searchParams) : handler;
     return new Response(result.body === undefined ? null : JSON.stringify(result.body), {
       status: result.status,
       headers: { 'Content-Type': 'application/json' },
