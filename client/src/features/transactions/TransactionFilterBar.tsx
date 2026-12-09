@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
 import { useCategories } from '../categories/useCategories';
-import { CategoryOptions } from './CategoryOptions';
+import { CategoryOptions } from '../categories/CategoryOptions';
 import { hasActiveFilters } from './filtersInUrl';
 
 type FilterBarProps = {

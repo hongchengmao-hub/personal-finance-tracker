@@ -5,7 +5,6 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
 import {
@@ -17,6 +16,7 @@ import {
   type TransactionInput,
   type TransactionPage,
 } from '../../api/transactions';
+import { refreshMoneyData } from '../../lib/queryClient';
 
 // Every transaction query key starts with 'transactions', so one call to
 // invalidateQueries({ queryKey: ['transactions'] }) refreshes every cached page.
@@ -34,19 +34,11 @@ export function useTransactions(filters: TransactionFilters) {
   });
 }
 
-// A changed transaction changes more than the list: budget totals and dashboard
-// charts are built from transactions too, so refetch those as well.
-function refreshAfterChange(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: transactionsKey });
-  void queryClient.invalidateQueries({ queryKey: ['budgets'] });
-  void queryClient.invalidateQueries({ queryKey: ['insights'] });
-}
-
 export function useCreateTransaction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: TransactionInput) => createTransaction(input),
-    onSuccess: () => refreshAfterChange(queryClient),
+    onSuccess: () => refreshMoneyData(queryClient),
   });
 }
 
@@ -55,7 +47,7 @@ export function useUpdateTransaction() {
   return useMutation({
     mutationFn: ({ id, input }: { id: number; input: TransactionInput }) =>
       updateTransaction(id, input),
-    onSuccess: () => refreshAfterChange(queryClient),
+    onSuccess: () => refreshMoneyData(queryClient),
   });
 }
 
@@ -98,6 +90,6 @@ export function useDeleteTransaction() {
     },
 
     // Success or failure, refetch so the list (and its totals) match the server.
-    onSettled: () => refreshAfterChange(queryClient),
+    onSettled: () => refreshMoneyData(queryClient),
   });
 }

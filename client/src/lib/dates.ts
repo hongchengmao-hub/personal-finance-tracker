@@ -22,3 +22,28 @@ export function todayDateOnly(): string {
   const day = String(now.getDate()).padStart(2, '0');
   return `${now.getFullYear()}-${month}-${day}`;
 }
+
+// This month on the user's own calendar, as "YYYY-MM".
+export function currentMonth(): string {
+  return todayDateOnly().slice(0, 7);
+}
+
+// ("2026-01", -1) -> "2025-12". Works in whole months, so no day-of-month surprises.
+export function shiftMonth(month: string, change: number): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const totalMonths = year * 12 + (monthNumber - 1) + change;
+  const newYear = Math.floor(totalMonths / 12);
+  const newMonth = (totalMonths % 12) + 1;
+  return `${newYear}-${String(newMonth).padStart(2, '0')}`;
+}
+
+const monthFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+// "2026-11" -> "November 2026"
+export function formatMonth(month: string): string {
+  return monthFormat.format(new Date(`${month}-01T00:00:00Z`));
+}

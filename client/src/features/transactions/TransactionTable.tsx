@@ -1,25 +1,13 @@
 import type { Transaction } from '../../api/transactions';
-import { Icon } from '../../components/Icon';
+import { RowActions } from '../../components/RowActions';
+import { SignedAmount } from '../../components/SignedAmount';
 import { formatDate } from '../../lib/dates';
-import { formatCents } from '../../lib/money';
 
 type TransactionTableProps = {
   transactions: Transaction[];
   onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
 };
-
-// Income shows as "+$12.50" in green and expenses as "−$12.50" in red. The sign
-// says it too, so the meaning doesn't rely on color alone.
-function Amount({ transaction }: { transaction: Transaction }) {
-  const isIncome = transaction.type === 'INCOME';
-  return (
-    <span className={isIncome ? 'text-positive-ink' : 'text-brick'}>
-      {isIncome ? '+' : '−'}
-      {formatCents(transaction.amountCents)}
-    </span>
-  );
-}
 
 export function TransactionTable({ transactions, onEdit, onDelete }: TransactionTableProps) {
   return (
@@ -57,28 +45,15 @@ export function TransactionTable({ transactions, onEdit, onDelete }: Transaction
                   {transaction.category.name}
                 </span>
               </td>
-              <td className="py-3 pr-4 text-right font-mono whitespace-nowrap tabular-nums">
-                <Amount transaction={transaction} />
+              <td className="py-3 pr-4 text-right whitespace-nowrap">
+                <SignedAmount type={transaction.type} cents={transaction.amountCents} />
               </td>
-              <td className="py-1 text-right whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => onEdit(transaction)}
-                  aria-label={`Edit ${transaction.description}`}
-                  title="Edit"
-                  className="inline-flex size-11 items-center justify-center rounded-xl text-ink-muted hover:bg-subtle hover:text-ink"
-                >
-                  <Icon name="edit" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(transaction)}
-                  aria-label={`Delete ${transaction.description}`}
-                  title="Delete"
-                  className="inline-flex size-11 items-center justify-center rounded-xl text-ink-muted hover:bg-brick-wash hover:text-brick"
-                >
-                  <Icon name="trash" />
-                </button>
+              <td className="py-1 text-right">
+                <RowActions
+                  label={transaction.description}
+                  onEdit={() => onEdit(transaction)}
+                  onDelete={() => onDelete(transaction)}
+                />
               </td>
             </tr>
           ))}

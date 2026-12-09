@@ -4,6 +4,17 @@
 import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/client';
 
+// Transactions feed budget totals, recurring "next due" dates and dashboard charts.
+// After anything that adds, changes or removes transactions, refetch all of those.
+// invalidateQueries only refetches queries that are on screen; the rest are marked
+// stale and refetch when next used.
+export function refreshMoneyData(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['transactions'] });
+  void queryClient.invalidateQueries({ queryKey: ['budgets'] });
+  void queryClient.invalidateQueries({ queryKey: ['recurring'] });
+  void queryClient.invalidateQueries({ queryKey: ['insights'] });
+}
+
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {

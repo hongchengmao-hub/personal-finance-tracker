@@ -8,7 +8,7 @@ import { TextField } from '../../components/TextField';
 import { todayDateOnly } from '../../lib/dates';
 import { showApiError } from '../../lib/formErrors';
 import { useCategories } from '../categories/useCategories';
-import { CategoryOptions } from './CategoryOptions';
+import { CategoryOptions } from '../categories/CategoryOptions';
 import {
   toFormValues,
   toTransactionInput,

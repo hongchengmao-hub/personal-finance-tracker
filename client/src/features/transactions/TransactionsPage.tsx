@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router';
 import type { Transaction, TransactionFilters } from '../../api/transactions';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Dialog } from '../../components/Dialog';
 import { FormAlert } from '../../components/FormAlert';
 import { Icon } from '../../components/Icon';
+import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { hasActiveFilters, readFilters, writeFilters } from './filtersInUrl';
 import { TransactionFilterBar } from './TransactionFilterBar';
@@ -47,22 +49,21 @@ export function TransactionsPage() {
   }
 
   const closeDialog = () => setOpenDialog({ kind: 'none' });
+  const deleting = openDialog.kind === 'delete' ? openDialog.transaction : null;
   const total = transactionsQuery.data?.pagination.total;
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Transactions</h1>
-          <p className="mt-1 text-ink-muted">
-            {total === undefined ? 'Every expense and income entry.' : `${total} found`}
-          </p>
-        </div>
-        <Button onClick={() => setOpenDialog({ kind: 'form' })}>
-          <Icon name="plus" className="size-4" />
-          Add transaction
-        </Button>
-      </div>
+      <PageHeader
+        title="Transactions"
+        description={total === undefined ? 'Every expense and income entry.' : `${total} found`}
+        action={
+          <Button onClick={() => setOpenDialog({ kind: 'form' })}>
+            <Icon name="plus" className="size-4" />
+            Add transaction
+          </Button>
+        }
+      />
 
       <Card className="mt-6">
         <TransactionFilterBar filters={filters} onChange={changeFilters} onClear={clearFilters} />
@@ -100,23 +101,14 @@ export function TransactionsPage() {
         )}
       </Dialog>
 
-      <Dialog open={openDialog.kind === 'delete'} onClose={closeDialog} title="Delete transaction?">
-        {openDialog.kind === 'delete' && (
-          <>
-            <p className="text-ink-muted">
-              “{openDialog.transaction.description}” will be deleted. This can’t be undone.
-            </p>
-            <div className="mt-6 flex justify-end gap-2">
-              <Button variant="quiet" onClick={closeDialog}>
-                Cancel
-              </Button>
-              <Button variant="danger" onClick={() => confirmDelete(openDialog.transaction)}>
-                Delete
-              </Button>
-            </div>
-          </>
-        )}
-      </Dialog>
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete transaction?"
+        message={`“${deleting?.description}” will be deleted. This can’t be undone.`}
+        confirmLabel="Delete"
+        onConfirm={() => deleting && confirmDelete(deleting)}
+        onCancel={closeDialog}
+      />
     </>
   );
 }

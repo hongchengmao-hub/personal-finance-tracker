@@ -9,10 +9,12 @@ import { AppLayout } from './components/AppLayout';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { RedirectIfLoggedIn, RequireAuth } from './features/auth/RouteGuards';
+import { BudgetsPage } from './features/budgets/BudgetsPage';
+import { CategoriesPage } from './features/categories/CategoriesPage';
+import { RecurringPage } from './features/recurring/RecurringPage';
 import { TransactionsPage } from './features/transactions/TransactionsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 
 export const routes: RouteObject[] = [
   {
@@ -30,33 +32,9 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/', element: <DashboardPage /> },
           { path: '/transactions', element: <TransactionsPage /> },
-          {
-            path: '/budgets',
-            element: (
-              <PlaceholderPage
-                title="Budgets"
-                description="Monthly limits per category, and how much of each you have used."
-              />
-            ),
-          },
-          {
-            path: '/recurring',
-            element: (
-              <PlaceholderPage
-                title="Recurring"
-                description="Rent, subscriptions and salary that repeat on a schedule."
-              />
-            ),
-          },
-          {
-            path: '/categories',
-            element: (
-              <PlaceholderPage
-                title="Categories"
-                description="The groups your transactions are sorted into."
-              />
-            ),
-          },
+          { path: '/budgets', element: <BudgetsPage /> },
+          { path: '/recurring', element: <RecurringPage /> },
+          { path: '/categories', element: <CategoriesPage /> },
         ],
       },
     ],
