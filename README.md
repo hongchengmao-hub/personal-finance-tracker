@@ -4,7 +4,7 @@ Full-stack app for tracking expenses and income, budgets, recurring bills, spend
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10); React app with login, register, the app shell (M11) and the transactions page (M12).
+> Status: backend API complete (milestones 1–10); React app with login and register (M11) and pages for transactions, categories, budgets and recurring bills (M12–M13). Next: the dashboard.
 
 ## Prerequisites
 
