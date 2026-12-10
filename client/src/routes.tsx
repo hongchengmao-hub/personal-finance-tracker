@@ -11,9 +11,9 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { RedirectIfLoggedIn, RequireAuth } from './features/auth/RouteGuards';
 import { BudgetsPage } from './features/budgets/BudgetsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
+import { DashboardPage } from './features/dashboard/DashboardPage';
 import { RecurringPage } from './features/recurring/RecurringPage';
 import { TransactionsPage } from './features/transactions/TransactionsPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export const routes: RouteObject[] = [

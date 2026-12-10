@@ -16,6 +16,17 @@ if (!HTMLDialogElement.prototype.showModal) {
   };
 }
 
+// jsdom doesn't measure layout, so it has no ResizeObserver. Recharts uses one to size
+// its charts; this stand-in does nothing (charts render at 0 size in tests, which is
+// fine: tests check the text and tables, not the drawing).
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

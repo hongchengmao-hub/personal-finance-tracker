@@ -29,3 +29,15 @@ export function parseDollarsToCents(text: string): number | null {
 export function centsToDollarInput(cents: number): string {
   return (cents / 100).toFixed(2);
 }
+
+const compactDollarFormat = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+// 585000 -> "$5.9K". For chart axes, where full amounts don't fit.
+export function formatCentsCompact(cents: number): string {
+  return compactDollarFormat.format(cents / 100);
+}

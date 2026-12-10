@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
 import type { BudgetStatus } from '../../api/budgets';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
+import { MonthPicker } from '../../components/MonthPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { RowActions } from '../../components/RowActions';
-import { currentMonth, formatMonth, shiftMonth } from '../../lib/dates';
 import { formatCents } from '../../lib/money';
+import { useMonthParam } from '../../lib/useMonthParam';
 import { BudgetForm } from './BudgetForm';
+import { BudgetProgress } from './BudgetProgress';
 import { useBudgetStatus, useDeleteBudget } from './useBudgets';
 
 type OpenDialog =
@@ -18,26 +19,11 @@ type OpenDialog =
   | { kind: 'form'; budget?: BudgetStatus }
   | { kind: 'delete'; budget: BudgetStatus };
 
-// The month lives in the URL (?month=2026-11), like the transaction filters.
-// Anything that isn't a valid "YYYY-MM" falls back to this month.
-function readMonth(params: URLSearchParams): string {
-  const month = params.get('month');
-  if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-    return month;
-  }
-  return currentMonth();
-}
-
 export function BudgetsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const month = readMonth(searchParams);
+  const [month, setMonth] = useMonthParam();
   const statusQuery = useBudgetStatus(month);
   const deleteMutation = useDeleteBudget();
   const [openDialog, setOpenDialog] = useState<OpenDialog>({ kind: 'none' });
-
-  function goToMonth(newMonth: string) {
-    setSearchParams(newMonth === currentMonth() ? {} : { month: newMonth });
-  }
 
   function closeDialog() {
     setOpenDialog({ kind: 'none' });
@@ -64,17 +50,8 @@ export function BudgetsPage() {
         }
       />
 
-      <div className="mt-6 flex items-center gap-2">
-        <Button variant="quiet" onClick={() => goToMonth(shiftMonth(month, -1))}>
-          Previous
-        </Button>
-        {/* aria-live: screen readers announce the new month when it changes. */}
-        <p aria-live="polite" className="min-w-40 text-center font-semibold">
-          {formatMonth(month)}
-        </p>
-        <Button variant="quiet" onClick={() => goToMonth(shiftMonth(month, 1))}>
-          Next
-        </Button>
+      <div className="mt-6">
+        <MonthPicker month={month} onChange={setMonth} />
       </div>
 
       {statusQuery.isPending && <p className="mt-6 text-ink-muted">Loading budgets…</p>}
@@ -189,45 +166,9 @@ type BudgetRowProps = {
 };
 
 function BudgetRow({ budget, onEdit, onDelete }: BudgetRowProps) {
-  // The bar stops at full; the text says how far over it went.
-  const barWidth = Math.min(budget.percentUsed, 100);
-
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule py-4 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="min-w-0 flex-1 basis-60">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="flex items-center gap-2 font-medium">
-            <span
-              aria-hidden="true"
-              className="size-3 rounded-full"
-              style={{ backgroundColor: budget.category.color }}
-            />
-            {budget.category.name}
-          </p>
-          <p className="font-mono text-sm tabular-nums">
-            {formatCents(budget.spentCents)}{' '}
-            <span className="text-ink-muted">of {formatCents(budget.monthlyLimitCents)}</span>
-          </p>
-        </div>
-        <div
-          role="progressbar"
-          aria-label={`${budget.category.name} budget used`}
-          aria-valuenow={budget.percentUsed}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="mt-2 h-2 overflow-hidden rounded-full bg-subtle"
-        >
-          <div
-            className={`h-full rounded-full ${budget.isOverBudget ? 'bg-brick' : 'bg-positive'}`}
-            style={{ width: `${barWidth}%` }}
-          />
-        </div>
-        <p className={`mt-1.5 text-sm ${budget.isOverBudget ? 'text-brick' : 'text-ink-muted'}`}>
-          {budget.isOverBudget
-            ? `${formatCents(-budget.remainingCents)} over (${budget.percentUsed}%)`
-            : `${formatCents(budget.remainingCents)} left (${budget.percentUsed}% used)`}
-        </p>
-      </div>
+      <BudgetProgress budget={budget} className="min-w-0 flex-1 basis-60" />
       <RowActions label={`${budget.category.name} budget`} onEdit={onEdit} onDelete={onDelete} />
     </li>
   );
