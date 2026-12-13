@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useCurrentUser, useLogout } from '../features/auth/useAuth';
 import { useGenerateDueTransactions } from '../features/recurring/useGenerateDueTransactions';
+import { ChatPanel } from '../features/chat/ChatPanel';
+import { useChat } from '../features/chat/useChat';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 
@@ -30,6 +33,10 @@ export function AppLayout() {
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
   const navigate = useNavigate();
+  // The assistant conversation lives here, so it survives moving between pages
+  // and is cleared when the user logs out (this layout unmounts).
+  const chat = useChat();
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   useGenerateDueTransactions();
 
@@ -78,6 +85,17 @@ export function AppLayout() {
                 </NavLink>
               </li>
             ))}
+            <li>
+              <button
+                type="button"
+                onClick={() => setIsChatOpen(true)}
+                aria-haspopup="dialog"
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-spruce transition-colors hover:bg-subtle"
+              >
+                <Icon name="assistant" />
+                Assistant
+              </button>
+            </li>
           </ul>
         </nav>
 
@@ -108,6 +126,8 @@ export function AppLayout() {
       <main className="min-w-0 flex-1 pt-6 pb-4 lg:px-2 lg:pt-3">
         <Outlet />
       </main>
+
+      <ChatPanel open={isChatOpen} onClose={() => setIsChatOpen(false)} chat={chat} />
     </div>
   );
 }

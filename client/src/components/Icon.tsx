@@ -10,6 +10,13 @@ const ICON_PATHS = {
   plus: ['M12 5v14M5 12h14'],
   edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
   trash: ['M4 7h16M10 11v6M14 11v6', 'M6 7l1 13h10l1-13M9 7V4h6v3'],
+  assistant: [
+    'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z',
+    'M9 11h.01M13 11h.01M17 11h.01',
+  ],
+  close: ['M6 6l12 12M18 6 6 18'],
+  send: ['M5 12h14M13 6l6 6-6 6'],
+  check: ['M5 12.5l4.5 4.5L19 7'],
 };
 
 export type IconName = keyof typeof ICON_PATHS;
