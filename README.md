@@ -4,7 +4,7 @@ Full-stack app for tracking expenses and income, budgets, recurring bills, spend
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); and the AI assistant API with Gemini (M15). Next: the chat panel.
+> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); and an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16). Next: the demo account.
 
 ## Prerequisites
 
@@ -143,7 +143,7 @@ finance-tracker/
 ├── client/            # React app (Vite + Tailwind)
 │   └── src/
 │       ├── api/       # fetch wrapper and typed API calls
-│       ├── features/  # auth pages, hooks, route guards, recurring
+│       ├── features/  # pages and hooks per feature (auth, transactions, budgets, dashboard, chat...)
 │       ├── components/ # buttons, fields, layout
 │       ├── pages/     # dashboard and placeholder pages
 │       ├── lib/       # query client, form error helper
