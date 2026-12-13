@@ -4,7 +4,7 @@ Full-stack app for tracking expenses and income, budgets, recurring bills, spend
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); and an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16). Next: the demo account.
+> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16); and a "Try the demo" button with 12 months of sample data (M17). Next: CI and end-to-end tests.
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
 
 # 4. Create the database tables and load starter data
 npm run db:migrate          # applies migrations in prisma/migrations
-npm run db:seed             # demo user + default categories
+npm run db:seed             # demo account with 12 months of sample data
 
 # 5. Run the API in watch mode
 npm run dev
@@ -57,7 +57,7 @@ reads or changes the logged-in user's own data. Another user's record returns 40
 | Area         | Endpoints                                                                                                     |
 | ------------ | ------------------------------------------------------------------------------------------------------------- |
 | Health       | `GET /health`                                                                                                 |
-| Auth         | `POST /api/auth/register`, `/login`, `/logout`; `GET /api/auth/me`                                            |
+| Auth         | `POST /api/auth/register`, `/login`, `/demo`, `/logout`; `GET /api/auth/me`                                   |
 | Categories   | `GET`, `POST /api/categories`; `PATCH`, `DELETE /api/categories/:id`                                          |
 | Transactions | `GET /api/transactions?page=&limit=&from=&to=&categoryId=&type=&sort=`; `POST`; `GET`, `PATCH`, `DELETE /:id` |
 | Budgets      | `GET /api/budgets`; `GET /api/budgets/status?month=`; `PUT`, `DELETE /api/budgets/:categoryId`                |
@@ -80,6 +80,13 @@ transactions) call the same services as the REST API, scoped to the logged-in us
 only return a `pendingAction`; nothing is saved until the user confirms it with
 `POST /api/chat/confirm`. Each user gets 20 messages a day (5 for the demo account). The API key
 stays on the server, and tests use a fake model, so they never call Google.
+
+**Demo account.** "Try the demo" calls `POST /api/auth/demo`, which logs the visitor in to one
+shared demo account. Because visitors (and the assistant) can change its data, each call first
+resets it: in one database transaction it deletes the account's data and rebuilds 12 months of
+income, spending, budgets and recurring bills, dated so the last month ends today. A Postgres
+advisory lock makes two resets at the same moment run one after the other. The demo's AI usage is
+not reset, so the daily cap still holds, and the endpoint is limited to 10 calls per 15 minutes per IP.
 
 **Hardening.** Security headers (Helmet), CORS limited to `CLIENT_ORIGIN`, rate limits (600
 requests per 15 minutes per IP, and 10 failed logins or sign-ups per 15 minutes), and one JSON log
@@ -131,6 +138,7 @@ finance-tracker/
 │       ├── server.ts  # starts the HTTP server
 │       ├── config/    # validated environment variables
 │       ├── constants/ # default categories
+│       ├── demo/      # builds the demo account's 12 months of data
 │       ├── lib/       # shared Prisma client and logger
 │       ├── generated/ # Prisma client code (generated, not committed)
 │       ├── routes/    # URL -> middleware -> controller
