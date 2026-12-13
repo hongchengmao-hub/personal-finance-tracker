@@ -90,6 +90,15 @@ const endpoints: Endpoint[] = [
   },
   {
     method: 'post',
+    path: '/api/auth/demo',
+    tag: 'Auth',
+    summary: 'Try the demo: reset the shared demo account and log in to it',
+    isPublic: true,
+    success: { status: 200, description: 'Logged in as the demo user; login cookie set' },
+    errors: [429],
+  },
+  {
+    method: 'post',
     path: '/api/auth/logout',
     tag: 'Auth',
     summary: 'Log out (clears the login cookie)',

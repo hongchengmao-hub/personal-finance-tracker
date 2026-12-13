@@ -9,6 +9,7 @@ export const authRouter = Router();
 
 authRouter.post('/register', validate({ body: registerSchema }), authController.register);
 authRouter.post('/login', validate({ body: loginSchema }), authController.login);
+authRouter.post('/demo', authController.startDemo);
 // No requireAuth: logging out with an expired or missing cookie should still succeed.
 authRouter.post('/logout', authController.logout);
 authRouter.get('/me', requireAuth, authController.me);

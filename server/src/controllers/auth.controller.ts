@@ -2,6 +2,7 @@
 // The cookie is an HTTP detail, so it is set here and not in the service.
 import type { Request, Response } from 'express';
 import * as authService from '../services/auth.service.js';
+import * as demoService from '../services/demo.service.js';
 import type { LoginInput, RegisterInput } from '../schemas/auth.schemas.js';
 import { getUserId } from '../middleware/requireAuth.js';
 import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js';
@@ -18,6 +19,14 @@ export async function register(req: Request, res: Response) {
 // POST /api/auth/login
 export async function login(req: Request, res: Response) {
   const user = await authService.login(req.body as LoginInput);
+  setAuthCookie(res, signToken(user.id));
+  res.json({ user });
+}
+
+// POST /api/auth/demo -> resets the shared demo account and logs the visitor into it.
+// No email or password: this is the "Try demo" button.
+export async function startDemo(_req: Request, res: Response) {
+  const user = await demoService.startDemo();
   setAuthCookie(res, signToken(user.id));
   res.json({ user });
 }

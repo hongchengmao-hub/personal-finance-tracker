@@ -6,6 +6,7 @@ import { FormAlert } from '../../components/FormAlert';
 import { TextField } from '../../components/TextField';
 import { showApiError } from '../../lib/formErrors';
 import { AuthLayout } from './AuthLayout';
+import { TryDemoButton } from './TryDemoButton';
 import { loginFormSchema, type LoginFormValues } from './authSchemas';
 import { useLogin } from './useAuth';
 
@@ -69,6 +70,8 @@ export function LoginPage() {
           Create an account
         </Link>
       </p>
+
+      <TryDemoButton />
     </AuthLayout>
   );
 }

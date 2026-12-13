@@ -7,6 +7,7 @@ import { FormAlert } from '../../components/FormAlert';
 import { TextField } from '../../components/TextField';
 import { showApiError } from '../../lib/formErrors';
 import { AuthLayout } from './AuthLayout';
+import { TryDemoButton } from './TryDemoButton';
 import { registerFormSchema, type RegisterFormValues } from './authSchemas';
 import { useRegister } from './useAuth';
 
@@ -82,6 +83,8 @@ export function RegisterPage() {
           Log in
         </Link>
       </p>
+
+      <TryDemoButton />
     </AuthLayout>
   );
 }

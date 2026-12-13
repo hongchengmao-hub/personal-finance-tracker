@@ -34,3 +34,9 @@ export function createApiRateLimiter() {
 export function createAuthRateLimiter() {
   return createRateLimiter(10, { skipSuccessfulRequests: true });
 }
+
+// For "Try demo": every request counts, because each one rebuilds the demo account's
+// data. 10 in 15 minutes is plenty for a person and stops a script from hammering it.
+export function createDemoRateLimiter() {
+  return createRateLimiter(10);
+}

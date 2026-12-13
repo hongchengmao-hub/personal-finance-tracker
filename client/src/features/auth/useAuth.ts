@@ -2,7 +2,7 @@
 // source of truth for "who is logged in": route guards, the sidebar and the
 // dashboard all read it, and login/register/logout update it.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getCurrentUser, login, logout, register } from '../../api/auth';
+import { getCurrentUser, login, logout, register, startDemo } from '../../api/auth';
 
 export const currentUserQueryKey = ['auth', 'me'];
 
@@ -30,6 +30,15 @@ export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: register,
+    onSuccess: (user) => queryClient.setQueryData(currentUserQueryKey, user),
+  });
+}
+
+export function useStartDemo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: startDemo,
+    // Same as logging in: the response is the (demo) user.
     onSuccess: (user) => queryClient.setQueryData(currentUserQueryKey, user),
   });
 }

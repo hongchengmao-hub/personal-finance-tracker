@@ -39,6 +39,12 @@ export async function register(input: RegisterInput): Promise<User> {
   return data.user;
 }
 
+// "Try demo": the server resets the shared demo account and logs us in to it.
+export async function startDemo(): Promise<User> {
+  const data = await apiRequest<{ user: User }>('/api/auth/demo', { method: 'POST' });
+  return data.user;
+}
+
 export async function logout(): Promise<void> {
   await apiRequest<void>('/api/auth/logout', { method: 'POST' });
 }

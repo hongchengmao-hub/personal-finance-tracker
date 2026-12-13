@@ -15,7 +15,7 @@ const BCRYPT_ROUNDS = 10;
 // The only user fields ever sent to the client. passwordHash is never included.
 export type PublicUser = Pick<User, 'id' | 'email' | 'name' | 'isDemo' | 'createdAt'>;
 
-const publicUserFields = {
+export const publicUserFields = {
   id: true,
   email: true,
   name: true,
@@ -64,7 +64,7 @@ export async function login(input: LoginInput): Promise<PublicUser> {
   const passwordMatches = await bcrypt.compare(input.password, hashToCheck);
 
   // One message for every failure, so the response never reveals whether the email exists.
-  // The demo account has no password; it is entered through "Try demo" (M17).
+  // The demo account has no password; it is entered through "Try demo" (demo.service.ts).
   if (!user || !passwordMatches || user.isDemo) {
     throw unauthorized('Invalid email or password');
   }

@@ -16,7 +16,11 @@ import { createChatRouter } from './routes/chat.routes.js';
 import { createGeminiModel, type ChatModel } from './ai/chatModel.js';
 import { docsRouter } from './routes/docs.routes.js';
 import { requestLogger } from './middleware/requestLogger.js';
-import { createApiRateLimiter, createAuthRateLimiter } from './middleware/rateLimit.js';
+import {
+  createApiRateLimiter,
+  createAuthRateLimiter,
+  createDemoRateLimiter,
+} from './middleware/rateLimit.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -61,6 +65,7 @@ export function createApp({
   if (rateLimiting) {
     app.use('/api', createApiRateLimiter());
     app.use(['/api/auth/login', '/api/auth/register'], createAuthRateLimiter());
+    app.use('/api/auth/demo', createDemoRateLimiter());
   }
 
   // Parse JSON request bodies (limit protects against huge payloads).

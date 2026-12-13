@@ -124,6 +124,12 @@ export function AppLayout() {
       </header>
 
       <main className="min-w-0 flex-1 pt-6 pb-4 lg:px-2 lg:pt-3">
+        {user?.isDemo && (
+          <p className="mb-6 rounded-xl bg-subtle px-4 py-3 text-sm text-ink-muted">
+            You’re in the demo account with sample data. Feel free to change anything: it all resets
+            the next time someone starts the demo.
+          </p>
+        )}
         <Outlet />
       </main>
 

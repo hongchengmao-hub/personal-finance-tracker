@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi, notLoggedIn, renderApp, sampleUser } from '../../test/renderApp';
+import { loggedInHandlers } from '../../test/fixtures';
 
 // Every logged-in page load also asks the API to create due recurring transactions.
 const generateRecurring = { status: 200, body: { createdCount: 0 } };
@@ -181,5 +182,62 @@ describe('app shell', () => {
     expect(
       await screen.findByRole('heading', { name: 'This page doesn’t exist' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('try the demo', () => {
+  const demoUser = { ...sampleUser, name: 'Demo User', isDemo: true };
+
+  it('logs in to the demo account without a password and says it resets', async () => {
+    const fetchMock = mockApi({
+      ...loggedInHandlers,
+      'GET /api/auth/me': notLoggedIn,
+      'POST /api/auth/demo': { status: 200, body: { user: demoUser } },
+    });
+    const router = renderApp('/categories');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+
+    expect(await screen.findByRole('heading', { name: 'Categories' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/categories');
+    expect(screen.getByText(/resets the next time someone starts the demo/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/demo', expect.anything());
+  });
+
+  it('is offered on the register page too', async () => {
+    mockApi({ 'GET /api/auth/me': notLoggedIn });
+
+    renderApp('/register');
+
+    expect(await screen.findByRole('button', { name: 'Try the demo' })).toBeInTheDocument();
+  });
+
+  it('shows the error when the demo can’t start', async () => {
+    mockApi({
+      'GET /api/auth/me': notLoggedIn,
+      'POST /api/auth/demo': {
+        status: 429,
+        body: {
+          error: {
+            code: 'TOO_MANY_REQUESTS',
+            message: 'Too many requests, please try again later',
+          },
+        },
+      },
+    });
+    renderApp('/login');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
+  });
+
+  it('does not show the demo note to a regular user', async () => {
+    mockApi(loggedInHandlers);
+
+    renderApp('/categories');
+
+    expect(await screen.findByRole('heading', { name: 'Categories' })).toBeInTheDocument();
+    expect(screen.queryByText(/starts the demo/)).not.toBeInTheDocument();
   });
 });
