@@ -14,6 +14,12 @@ const envSchema = z.object({
   // The frontend's address. CORS lets only this origin call the API from a browser.
   CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // The AI assistant (M15). The key stays on the server: the browser never sees it.
+  GEMINI_API_KEY: z
+    .string()
+    .min(1, 'GEMINI_API_KEY is required (create one at aistudio.google.com)'),
+  // Model id, e.g. gemini-3.5-flash-lite. A setting, so switching models needs no code change.
+  GEMINI_MODEL: z.string().min(1, 'GEMINI_MODEL is required, e.g. gemini-3.5-flash-lite'),
 });
 
 const parsed = envSchema.safeParse(process.env);

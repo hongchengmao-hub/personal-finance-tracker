@@ -30,6 +30,7 @@ import {
   monthQuerySchema,
   trendQuerySchema,
 } from '../schemas/insight.schemas.js';
+import { chatRequestSchema, pendingActionSchema } from '../schemas/chat.schemas.js';
 
 type Endpoint = {
   method: 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -51,7 +52,8 @@ const ERROR_DESCRIPTIONS: Record<number, string> = {
   401: 'Not logged in, or wrong email or password',
   404: 'Not found, or belongs to another user',
   409: 'Conflicts with existing data',
-  429: 'Too many requests',
+  429: 'Too many requests (or the daily AI message cap)',
+  502: 'The AI service failed or is unavailable',
 };
 
 const endpoints: Endpoint[] = [
@@ -301,6 +303,26 @@ const endpoints: Endpoint[] = [
     query: trendQuerySchema,
     success: { status: 200, description: 'One row per month' },
     errors: [400, 401],
+  },
+
+  // AI assistant
+  {
+    method: 'post',
+    path: '/api/chat',
+    tag: 'AI assistant',
+    summary: 'Send the conversation; get a reply and maybe a change to confirm',
+    body: chatRequestSchema,
+    success: { status: 200, description: 'Reply, optional pendingAction, messages left today' },
+    errors: [400, 401, 429, 502],
+  },
+  {
+    method: 'post',
+    path: '/api/chat/confirm',
+    tag: 'AI assistant',
+    summary: 'Save a change the assistant proposed, after the user confirms',
+    body: pendingActionSchema,
+    success: { status: 201, description: 'The saved transaction or budget' },
+    errors: [400, 401, 404],
   },
 ];
 

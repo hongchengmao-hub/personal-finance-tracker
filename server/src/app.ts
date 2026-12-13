@@ -12,6 +12,8 @@ import { transactionRouter } from './routes/transaction.routes.js';
 import { budgetRouter } from './routes/budget.routes.js';
 import { recurringRouter } from './routes/recurring.routes.js';
 import { insightRouter } from './routes/insight.routes.js';
+import { createChatRouter } from './routes/chat.routes.js';
+import { createGeminiModel, type ChatModel } from './ai/chatModel.js';
 import { docsRouter } from './routes/docs.routes.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { createApiRateLimiter, createAuthRateLimiter } from './middleware/rateLimit.js';
@@ -22,9 +24,14 @@ export type AppOptions = {
   // Off in tests by default: the test suites log in far more than 10 times from one IP.
   // The rate limit tests turn it back on.
   rateLimiting?: boolean;
+  // The AI model behind /api/chat. Tests pass a fake so they never call Google.
+  chatModel?: ChatModel;
 };
 
-export function createApp({ rateLimiting = env.NODE_ENV !== 'test' }: AppOptions = {}) {
+export function createApp({
+  rateLimiting = env.NODE_ENV !== 'test',
+  chatModel = createGeminiModel(env.GEMINI_API_KEY, env.GEMINI_MODEL),
+}: AppOptions = {}) {
   const app = express();
 
   // First, so every request gets an id and a log line, even ones rejected below.
@@ -68,6 +75,7 @@ export function createApp({ rateLimiting = env.NODE_ENV !== 'test' }: AppOptions
   app.use('/api/budgets', budgetRouter);
   app.use('/api/recurring', recurringRouter);
   app.use('/api/insights', insightRouter);
+  app.use('/api/chat', createChatRouter(chatModel));
   app.use('/api/docs', docsRouter);
 
   // Order matters: these two must come after every route.
