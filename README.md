@@ -1,10 +1,12 @@
 # Personal Finance Tracker
 
+[![CI](https://github.com/hongchengmao-hub/personal-finance-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/hongchengmao-hub/personal-finance-tracker/actions/workflows/ci.yml)
+
 Full-stack app for tracking expenses and income, budgets, recurring bills, spending insights, and an AI assistant.
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16); and a "Try the demo" button with 12 months of sample data (M17). Next: CI and end-to-end tests.
+> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16); a "Try the demo" button with 12 months of sample data (M17); and CI with end-to-end tests (M18). Next: deploy to AWS.
 
 ## Prerequisites
 
@@ -99,6 +101,17 @@ time the container starts. Set `DATABASE_URL_TEST` in `server/.env` (see `.env.e
 `npm test` in `server/`. The test run applies migrations to the test database first, and tests wipe
 its tables between runs, so your development data is never touched.
 
+The client has component tests (`npm test` in `client/`, with a fake API) and end-to-end tests
+(`npm run test:e2e`). The end-to-end tests use Playwright to drive a real Chromium browser through
+sign-up, login, adding a transaction and the demo. Playwright starts its own API (port 4100) and
+production build of the app (port 5180) against a separate `finance_tracker_e2e` database, so it can
+run while `npm run dev` is running. Install the browser once with `npx playwright install chromium`.
+
+**CI.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull
+request: type check, lint, format check, tests and build for the server (against a Postgres service
+container) and for the client, then the end-to-end tests once both pass. If an end-to-end test fails,
+the Playwright report with traces is saved on the run page.
+
 ## Backend scripts (`server/`)
 
 | Script                        | What it does                                  |
@@ -121,6 +134,7 @@ its tables between runs, so your development data is never touched.
 | `npm run typecheck` | TypeScript type check                               |
 | `npm run lint`      | ESLint                                              |
 | `npm test`          | Component and unit tests (Vitest + Testing Library) |
+| `npm run test:e2e`  | End-to-end tests in a real browser (Playwright)     |
 | `npm run format`    | Prettier (`format:check` to only check)             |
 
 ## Project structure
@@ -149,6 +163,8 @@ finance-tracker/
 │       ├── docs/      # OpenAPI document
 │       └── utils/     # AppError, dates, pagination, JWT, cookies
 ├── client/            # React app (Vite + Tailwind)
+│   ├── e2e/           # Playwright end-to-end tests
+│   ├── playwright.config.ts
 │   └── src/
 │       ├── api/       # fetch wrapper and typed API calls
 │       ├── features/  # pages and hooks per feature (auth, transactions, budgets, dashboard, chat...)
@@ -157,6 +173,7 @@ finance-tracker/
 │       ├── lib/       # query client, form error helper
 │       ├── routes.tsx # every route in one place
 │       └── index.css  # Tailwind + design tokens (colors, font)
+├── .github/workflows/ # CI pipeline
 ├── docker/            # Postgres init script
 └── docker-compose.yml
 ```
