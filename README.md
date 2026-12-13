@@ -4,7 +4,7 @@ Full-stack app for tracking expenses and income, budgets, recurring bills, spend
 
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); and a dashboard with charts (M14). Next: the AI assistant.
+> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); and the AI assistant API with Gemini (M15). Next: the chat panel.
 
 ## Prerequisites
 
@@ -24,6 +24,7 @@ npm install
 # 3. Create your local env file, then set JWT_SECRET in it to a long random string:
 cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+#    Also set GEMINI_API_KEY (free key from https://aistudio.google.com) and GEMINI_MODEL.
 
 # 4. Create the database tables and load starter data
 npm run db:migrate          # applies migrations in prisma/migrations
@@ -62,6 +63,7 @@ reads or changes the logged-in user's own data. Another user's record returns 40
 | Budgets      | `GET /api/budgets`; `GET /api/budgets/status?month=`; `PUT`, `DELETE /api/budgets/:categoryId`                |
 | Recurring    | `GET`, `POST /api/recurring`; `POST /api/recurring/generate`; `PATCH`, `DELETE /api/recurring/:id`            |
 | Insights     | `GET /api/insights/summary?month=`, `/by-category?month=&type=`, `/trend?months=&endMonth=`                   |
+| AI chat      | `POST /api/chat` (send the conversation), `POST /api/chat/confirm` (save a proposed change)                   |
 | Docs         | `GET /api/docs` (Swagger UI), `GET /api/docs/openapi.json`                                                    |
 
 Errors always have the same shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details"?: [...] } }`.
@@ -71,6 +73,13 @@ Errors always have the same shape: `{ "error": { "code": "NOT_FOUND", "message":
 
 **Recurring transactions.** The frontend calls `POST /api/recurring/generate` when the app loads.
 It creates a transaction for every due occurrence and is safe to call any number of times.
+
+**AI assistant.** `POST /api/chat` sends the conversation to Google Gemini (free tier) with a set
+of tools. Read tools (monthly summary, spending by category, budgets, categories, recent
+transactions) call the same services as the REST API, scoped to the logged-in user. Write tools
+only return a `pendingAction`; nothing is saved until the user confirms it with
+`POST /api/chat/confirm`. Each user gets 20 messages a day (5 for the demo account). The API key
+stays on the server, and tests use a fake model, so they never call Google.
 
 **Hardening.** Security headers (Helmet), CORS limited to `CLIENT_ORIGIN`, rate limits (600
 requests per 15 minutes per IP, and 10 failed logins or sign-ups per 15 minutes), and one JSON log
@@ -118,6 +127,7 @@ finance-tracker/
 │   ├── tests/         # unit/ and integration/ (Vitest + Supertest)
 │   └── src/
 │       ├── app.ts     # builds the Express app (imported by tests)
+│       ├── ai/        # Gemini client, AI tools, system prompt
 │       ├── server.ts  # starts the HTTP server
 │       ├── config/    # validated environment variables
 │       ├── constants/ # default categories
