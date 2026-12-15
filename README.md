@@ -4,9 +4,11 @@
 
 Full-stack app for tracking expenses and income, budgets, recurring bills, spending insights, and an AI assistant.
 
+**Live demo:** https://d1zc2uuv2xaa8f.cloudfront.net (click "Try the demo", no sign-up needed)
+
 **Stack:** React + TypeScript · Node.js + Express + TypeScript · PostgreSQL + Prisma · Zod · AWS
 
-> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16); a "Try the demo" button with 12 months of sample data (M17); and CI with end-to-end tests (M18). Next: deploy to AWS.
+> Status: backend API complete (milestones 1–10); React app with login and register (M11); pages for transactions, categories, budgets and recurring bills (M12–M13); a dashboard with charts (M14); an AI assistant (Gemini) with a chat panel that asks before changing anything (M15–M16); a "Try the demo" button with 12 months of sample data (M17); CI with end-to-end tests (M18); and an AWS deployment (M19). Next: polish.
 
 ## Prerequisites
 
@@ -112,6 +114,36 @@ request: type check, lint, format check, tests and build for the server (against
 container) and for the client, then the end-to-end tests once both pass. If an end-to-end test fails,
 the Playwright report with traces is saved on the run page.
 
+## Deployment (AWS)
+
+```
+Browser --HTTPS--> CloudFront --+-- /api/*  --> EC2 t3.micro (API container) --> RDS Postgres 17
+                                +-- other   --> S3 (React build)
+```
+
+All AWS resources are defined in one CloudFormation template, `infra/template.yml`, so the setup is
+versioned in git and can be removed with one `delete-stack`.
+
+- **One domain.** CloudFront serves the React app from a private S3 bucket and forwards `/api/*` to the
+  API, so the login cookie is first-party and the browser needs no CORS.
+- **Locked down.** The API server accepts traffic only from CloudFront's addresses, the database only
+  from the API server, and there is no SSH: commands reach the server through AWS Systems Manager. The
+  server's IAM role can only pull this app's images, read this app's parameters and write its logs.
+- **Secrets** (database password, JWT secret, Gemini key) are encrypted SSM parameters. The template and
+  the server read them by name; they never appear in git, the template or the console.
+- **Deploys** build the API image (tagged with the git commit), push it to ECR, and run
+  `infra/run-api.sh` on the server: migrations first, then the new container, then a health check.
+  The React build goes to S3, with long caching for hashed files and none for `index.html`.
+- **Monitoring.** API logs go to CloudWatch (14 days). A CloudWatch alarm and a monthly budget send email
+  alerts.
+
+```bash
+# needs the AWS CLI logged in (profile "finance-tracker", region us-east-2) and Docker
+./infra/setup-secrets.sh                                  # once: store secrets in SSM
+ALERT_EMAIL=you@example.com ./infra/deploy-stack.sh       # create/update the AWS resources
+./infra/deploy-app.sh                                     # ship the code (or: api | web)
+```
+
 ## Backend scripts (`server/`)
 
 | Script                        | What it does                                  |
@@ -174,6 +206,7 @@ finance-tracker/
 │       ├── routes.tsx # every route in one place
 │       └── index.css  # Tailwind + design tokens (colors, font)
 ├── .github/workflows/ # CI pipeline
+├── infra/             # CloudFormation template and deploy scripts (AWS)
 ├── docker/            # Postgres init script
 └── docker-compose.yml
 ```
