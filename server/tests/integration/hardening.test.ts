@@ -102,6 +102,38 @@ describe('rate limiting', () => {
   });
 });
 
+describe('behind CloudFront (trust proxy)', () => {
+  // CloudFront adds the visitor's IP as the last X-Forwarded-For entry.
+  const failedLogin = (app: ReturnType<typeof createApp>, visitorIp: string) =>
+    request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', visitorIp)
+      .send({ email: 'nobody@example.com', password: 'wrong' });
+
+  it('counts each visitor separately when the proxy is trusted', async () => {
+    const proxiedApp = createApp({ rateLimiting: true, trustProxy: true });
+
+    for (let i = 0; i < 10; i++) {
+      await failedLogin(proxiedApp, '203.0.113.1').expect(401);
+    }
+
+    expect((await failedLogin(proxiedApp, '203.0.113.1')).status).toBe(429);
+    // A different visitor still gets through.
+    expect((await failedLogin(proxiedApp, '203.0.113.2')).status).toBe(401);
+  });
+
+  it('ignores X-Forwarded-For when the proxy is not trusted', async () => {
+    const directApp = createApp({ rateLimiting: true, trustProxy: false });
+
+    for (let i = 0; i < 10; i++) {
+      await failedLogin(directApp, `203.0.113.${i}`).expect(401);
+    }
+
+    // Changing the header doesn't help: all 11 requests came from the same address.
+    expect((await failedLogin(directApp, '203.0.113.99')).status).toBe(429);
+  });
+});
+
 describe('API docs', () => {
   it('serves the OpenAPI document built from the Zod schemas', async () => {
     const response = await request(app).get('/api/docs/openapi.json');

@@ -10,6 +10,11 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // Generated files import each other with ".js", as Node's ES modules require. Said
+  // explicitly because Prisma otherwise guesses from tsconfig.json, and the Docker build
+  // generates the client before that file is copied in.
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {

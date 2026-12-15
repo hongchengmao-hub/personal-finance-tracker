@@ -30,13 +30,25 @@ export type AppOptions = {
   rateLimiting?: boolean;
   // The AI model behind /api/chat. Tests pass a fake so they never call Google.
   chatModel?: ChatModel;
+  // Read the visitor's IP from X-Forwarded-For (see below). On in production.
+  trustProxy?: boolean;
 };
 
 export function createApp({
   rateLimiting = env.NODE_ENV !== 'test',
   chatModel = createGeminiModel(env.GEMINI_API_KEY, env.GEMINI_MODEL),
+  trustProxy = env.NODE_ENV === 'production',
 }: AppOptions = {}) {
   const app = express();
+
+  // In production every request comes through CloudFront, so the address Express sees
+  // is CloudFront's, and the rate limits would count all visitors as one. "Trust one
+  // proxy" makes req.ip the visitor's address, which CloudFront adds as the last entry
+  // of X-Forwarded-For. Only safe because the server accepts traffic from CloudFront
+  // alone; anywhere else a client could fake that header to dodge the limits.
+  if (trustProxy) {
+    app.set('trust proxy', 1);
+  }
 
   // First, so every request gets an id and a log line, even ones rejected below.
   app.use(requestLogger);

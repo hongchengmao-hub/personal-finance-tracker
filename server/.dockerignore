@@ -1,0 +1,9 @@
+# Keep these out of the image: they are rebuilt inside it, local-only, or secret.
+node_modules
+dist
+src/generated
+tests
+coverage
+.env
+.env.*
+*.log
