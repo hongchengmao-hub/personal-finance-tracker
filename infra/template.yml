@@ -1,0 +1,462 @@
+# Everything the Personal Finance Tracker needs on AWS, in one CloudFormation stack.
+#
+#   Browser --HTTPS--> CloudFront --+-- /api/*  --> EC2 (API container) --> RDS Postgres
+#                                   +-- other   --> S3 (React build)
+#
+# Create or update it with infra/deploy-stack.sh, then ship the code with
+# infra/deploy-app.sh. Secrets are not in this file: infra/setup-secrets.sh stores them
+# in SSM Parameter Store first, and the template only refers to them by name.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Personal Finance Tracker: React app on S3 + CloudFront, Express API container on one
+  EC2 instance, PostgreSQL on RDS. CloudFront serves the app and the API on one domain so
+  the login cookie works, and is the only way in to the API.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The VPC to use (the account's default VPC is fine).
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: At least two subnets in different Availability Zones (RDS requires two).
+  CloudFrontPrefixListId:
+    Type: String
+    AllowedPattern: '^pl-[0-9a-f]+$'
+    Description: >-
+      The managed prefix list com.amazonaws.global.cloudfront.origin-facing (CloudFront's
+      own IP ranges) in this region. deploy-stack.sh looks it up.
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Email for budget and server-down alerts. Leave empty for none.
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small]
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+    AllowedValues: [db.t4g.micro, db.t4g.small]
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 10
+    MinValue: 1
+  LatestAmiId:
+    # Amazon Linux 2023, looked up through AWS's public parameter so it is always current.
+    # A newer image replaces the server on the next stack update; that's fine because the
+    # server keeps no data (the database is RDS).
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Resources:
+  # ---------------------------------------------------------------- Network access ---
+
+  # The API server accepts HTTP only from CloudFront's own addresses. Nobody can reach
+  # it directly, so every request gets CloudFront's HTTPS, and the app can trust the
+  # visitor IP that CloudFront adds (see trust proxy in server/src/app.ts).
+  # No SSH port: admin access goes through AWS Systems Manager instead.
+  ApiSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: API server - HTTP from CloudFront only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourcePrefixListId: !Ref CloudFrontPrefixListId
+          Description: CloudFront origin-facing addresses
+
+  # The database accepts connections only from the API server, and is not public.
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Postgres - from the API server only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref ApiSecurityGroup
+          Description: API server
+
+  # ---------------------------------------------------------------------- Database ---
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets for the finance tracker database
+      SubnetIds: !Ref SubnetIds
+
+  # One small Postgres 17 instance. Single-AZ to keep costs low; a real production app
+  # would use Multi-AZ for automatic failover. When the stack is deleted, RDS takes a
+  # final snapshot first (DeletionPolicy: Snapshot), so the data can be restored.
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: '17'
+      AutoMinorVersionUpgrade: true
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: finance_tracker
+      MasterUsername: finance
+      # Read from SSM at deploy time; never stored in this template or shown in the console.
+      MasterUserPassword: !Sub '{{resolve:ssm-secure:/${AWS::StackName}/db-password}}'
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups: [!Ref DatabaseSecurityGroup]
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 1
+      CopyTagsToSnapshot: true
+
+  # Where the server finds the database. Kept in SSM (not in the server's startup
+  # script) so the server and database can be created at the same time.
+  DatabaseHostParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /${AWS::StackName}/db-host
+      Type: String
+      Value: !GetAtt Database.Endpoint.Address
+
+  # ---------------------------------------------------------------- API container ---
+
+  # Private registry for the API's Docker images. Tags can't be overwritten (each
+  # deploy pushes a new tag named after the git commit), and only the last 10 images
+  # are kept, to keep storage free.
+  ApiRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub ${AWS::StackName}-api
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep the 10 most recent images",
+                "selection": { "tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 10 },
+                "action": { "type": "expire" }
+              }
+            ]
+          }
+
+  # The API's logs (one JSON line per request) end up here, kept for two weeks.
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /${AWS::StackName}/api
+      RetentionInDays: 14
+
+  # What the server is allowed to do, and nothing more (least privilege):
+  # be managed through Systems Manager, pull this stack's images, read this stack's
+  # parameters, and write to this stack's log group.
+  ApiInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: finance-tracker-api
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # Logging in to ECR can't be limited to one repository.
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchCheckLayerAvailability
+                Resource: !GetAtt ApiRepository.Arn
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/*
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${ApiLogGroup.Arn}:*
+
+  ApiInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ApiInstanceRole]
+
+  # One small server that runs the API container. It keeps no data, so it can be
+  # replaced at any time. infra/run-api.sh (sent through Systems Manager by
+  # deploy-app.sh) pulls the image, runs migrations and starts the container.
+  ApiInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref ApiInstanceProfile
+      SubnetId: !Select [0, !Ref SubnetIds]
+      SecurityGroupIds: [!Ref ApiSecurityGroup]
+      # "standard" credits: if the CPU is busy for long it slows down instead of
+      # running up extra charges ("unlimited" mode bills for the extra CPU).
+      CreditSpecification:
+        CPUCredits: standard
+      # Require IMDSv2 for the instance metadata service: it blocks a classic way for
+      # a hacked app to steal the server's AWS credentials.
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 16
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      UserData:
+        # Runs once on first boot: install Docker and start it on every boot.
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          dnf install -y docker
+          systemctl enable --now docker
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-api
+
+  # --------------------------------------------------------------------- Frontend ---
+
+  # The React build (HTML, JS, CSS). Private: only CloudFront can read it.
+  # No versioning because every file can be rebuilt from git.
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # Only this CloudFront distribution may read files (Origin Access Control).
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub ${WebBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt WebBucket.Arn
+              - !Sub ${WebBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  WebOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-web
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # React Router handles page URLs like /budgets in the browser, but S3 only has
+  # index.html. This tiny function (runs at CloudFront's edge, before the cache) serves
+  # index.html for any path without a file extension. CloudFront's simpler "error page"
+  # setting would also turn the API's JSON 404s into HTML, so it isn't used.
+  SpaRoutingFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub ${AWS::StackName}-spa-routing
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve index.html for app routes
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (request.uri.indexOf('.') === -1) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  # One HTTPS address for both the app and the API. Same origin means the login cookie
+  # is a first-party cookie and the browser needs no CORS.
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub ${AWS::StackName}
+        HttpVersion: http2and3
+        # North America and Europe edge locations only: the cheapest price class.
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Origins:
+          - Id: web
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+          - Id: api
+            DomainName: !GetAtt ApiInstance.PublicDnsName
+            # Plain HTTP between CloudFront and the server: the server has no
+            # certificate of its own. Visitors still only ever use HTTPS. Adding TLS on
+            # this hop is a next step (e.g. a load balancer with an ACM certificate).
+            CustomOriginConfig:
+              HTTPPort: 80
+              OriginProtocolPolicy: http-only
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          # Managed policy "CachingOptimized".
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRoutingFunction.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            # API calls must never be sent over plain HTTP (a redirect would drop POST bodies).
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            # Managed policy "CachingDisabled": every API response is per-user.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            # Managed policy "AllViewerExceptHostHeader": pass cookies, query strings
+            # and headers through to the API.
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+  # The app's public address, read by the server at startup (CLIENT_ORIGIN).
+  ClientOriginParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /${AWS::StackName}/client-origin
+      Type: String
+      Value: !Sub https://${Distribution.DomainName}
+
+  # ------------------------------------------------------------ Cost and uptime ---
+
+  # Emails when this month's spending reaches 80% of the budget, or is forecast to
+  # pass it.
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AWS::StackName}-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+  # Where alarms send their email. Not encrypted with KMS on purpose: CloudWatch alarms
+  # can't publish to a topic using the default AWS-managed key, and alerts carry no
+  # secrets. AWS sends a confirmation email that must be clicked first.
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmail
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  # Emails if the server fails AWS's health checks for 5 minutes (it crashed, froze or
+  # lost its network).
+  ApiInstanceDownAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmDescription: The API server is failing its status checks
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+        - Name: InstanceId
+          Value: !Ref ApiInstance
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+Outputs:
+  SiteUrl:
+    Description: The app's public address
+    Value: !Sub https://${Distribution.DomainName}
+  DistributionId:
+    Description: CloudFront distribution (for cache invalidations)
+    Value: !Ref Distribution
+  WebBucketName:
+    Description: S3 bucket for the React build
+    Value: !Ref WebBucket
+  ApiRepositoryUri:
+    Description: ECR repository for the API image
+    Value: !GetAtt ApiRepository.RepositoryUri
+  ApiInstanceId:
+    Description: The API server (for Systems Manager commands)
+    Value: !Ref ApiInstance
+  ApiLogGroupName:
+    Description: CloudWatch log group with the API's logs
+    Value: !Ref ApiLogGroup
